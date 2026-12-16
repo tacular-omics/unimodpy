@@ -6,18 +6,41 @@ import datetime
 import warnings
 from dataclasses import dataclass
 from enum import StrEnum
+from functools import lru_cache
+from threading import Lock
 
 from unimodpy._formula import parse_delta_composition, to_proforma_formula
 from unimodpy.errors import UnimodParseError
 
+_composition_lock = Lock()
 
-def _lenient_composition(composition: str, where: str) -> dict[str, int] | None:
-    """``parse_delta_composition``, or None plus one ``UserWarning`` naming *where* if it cannot be parsed."""
+
+@lru_cache(maxsize=4096)  # Room for the bundled database (~1,400 strings) plus custom entries.
+def _cached_composition(composition: str) -> dict[str, int] | str:
+    """Cache counts or the parse error text, without retaining exception tracebacks."""
     try:
         return parse_delta_composition(composition)
     except UnimodParseError as exc:
-        warnings.warn(f"{where}: composition not parsed, returning None ({exc})", UserWarning, stacklevel=3)
+        return str(exc)
+
+
+def _lenient_composition(composition: str, where: str) -> dict[str, int] | None:
+    """Return fresh counts or warn once per access, including cache hits."""
+    # Oversized strings bypass the cache so retained keys stay byte-bounded;
+    # the longest bundled composition is under 40 characters.
+    if len(composition) > 256:
+        try:
+            return parse_delta_composition(composition)
+        except UnimodParseError as exc:
+            warnings.warn(f"{where}: composition not parsed, returning None ({exc})", UserWarning, stacklevel=3)
+            return None
+    # lru_cache alone can run the parser twice on simultaneous misses.
+    with _composition_lock:
+        result = _cached_composition(composition)
+    if isinstance(result, str):
+        warnings.warn(f"{where}: composition not parsed, returning None ({result})", UserWarning, stacklevel=3)
         return None
+    return result.copy()
 
 
 class Site(StrEnum):
@@ -210,8 +233,8 @@ class UnimodEntry:
             lines.append(f"  Synonyms : {', '.join(self.synonyms)}")
         if self.comment:
             lines.append(f"  Comment  : {self.comment}")
-        if self.proforma_formula:
-            lines.append(f"  Formula  : {self.proforma_formula}")
+        if formula := self.proforma_formula:
+            lines.append(f"  Formula  : {formula}")
         masses = []
         if self.delta_mono_mass is not None:
             masses.append(f"{self.delta_mono_mass:+.6f} Da (mono)")

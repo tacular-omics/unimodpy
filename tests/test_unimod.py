@@ -5,10 +5,11 @@ from __future__ import annotations
 import dataclasses
 import datetime
 from pathlib import Path
+from unittest.mock import Mock
 
 import pytest
 
-from unimodpy import UnimodDatabase, UnimodParseError, download, parse_obo
+from unimodpy import UnimodDatabase, UnimodParseError, download, models, parse_obo
 
 # ---------------------------------------------------------------------------
 # Parsing — entry count and root node
@@ -437,6 +438,60 @@ def test_all_entries_have_id_and_name(db: UnimodDatabase) -> None:
 # ---------------------------------------------------------------------------
 # composition and proforma_formula properties
 # ---------------------------------------------------------------------------
+
+
+@pytest.fixture
+def parse_spy(monkeypatch: pytest.MonkeyPatch) -> Mock:
+    models._cached_composition.cache_clear()
+    spy = Mock(wraps=models.parse_delta_composition)
+    monkeypatch.setattr(models, "parse_delta_composition", spy)
+    return spy
+
+
+def test_composition_cached_across_accesses(db: UnimodDatabase, parse_spy: Mock) -> None:
+    entry = db[1]
+    for _ in range(2):
+        assert "C2H2O" in str(entry)
+        assert entry.dict_composition == {"C": 2, "H": 2, "O": 1}
+        assert entry.proforma_formula == "C2H2O"
+    parse_spy.assert_called_once_with(entry.delta_composition)
+
+
+def test_equal_compositions_share_parse_but_not_mutations(db: UnimodDatabase, parse_spy: Mock) -> None:
+    first = db[1]
+    second = dataclasses.replace(first, id=99999, delta_composition=" ".join(["H(2)", "C(2)", "O"]))
+    counts = first.dict_composition
+    assert counts is not None
+    counts.clear()
+    assert second.dict_composition == {"C": 2, "H": 2, "O": 1}
+    parse_spy.assert_called_once_with(first.delta_composition)
+
+
+def test_cached_parse_failure_warns_per_access(db: UnimodDatabase, parse_spy: Mock) -> None:
+    first = dataclasses.replace(db[1], delta_composition="Foo(2)")
+    second = dataclasses.replace(first, id=99999)
+    for entry in (first, second):
+        for prop in ("dict_composition", "proforma_formula"):
+            with pytest.warns(UserWarning, match=rf"{entry.accession}:.*Foo") as record:
+                assert getattr(entry, prop) is None
+            assert len(record) == 1
+    parse_spy.assert_called_once_with("Foo(2)")
+
+
+def test_oversized_composition_bypasses_cache(db: UnimodDatabase, parse_spy: Mock) -> None:
+    entry = dataclasses.replace(db[1], delta_composition="H " * 200)
+    assert entry.dict_composition == {"H": 200}
+    assert entry.dict_composition == {"H": 200}
+    assert parse_spy.call_count == 2
+
+
+def test_oversized_parse_failure_warns_per_access(db: UnimodDatabase, parse_spy: Mock) -> None:
+    entry = dataclasses.replace(db[1], delta_composition="H " * 200 + "Foo(2)")
+    for prop in ("dict_composition", "proforma_formula"):
+        with pytest.warns(UserWarning, match=rf"{entry.accession}:.*Foo") as record:
+            assert getattr(entry, prop) is None
+        assert len(record) == 1
+    assert parse_spy.call_count == 2
 
 
 def test_composition_simple(db: UnimodDatabase) -> None:
