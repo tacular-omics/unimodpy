@@ -2,6 +2,11 @@
 
 ## [Unreleased]
 
+### Changed
+
+- Entries and neutral losses now reuse parsed compositions by string. Unparseable compositions
+  still trigger one warning per access.
+
 ### Fixed
 
 - Every `/api/*` route answers an unknown query parameter with HTTP 422 naming it and listing the
