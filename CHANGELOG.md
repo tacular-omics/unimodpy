@@ -9,7 +9,13 @@
   `/api/entries?include_hiden=true` used to return the default body with no hint that the name had
   not been read. `/` and `/data.json` stay exempt, because a shared browser link may carry a
   tracking parameter and the page should still open. The MCP endpoint is unchanged: app
-  dependencies do not run for a mounted sub-application.
+  dependencies do not run for a mounted sub-application. This includes a parameter a client
+  adds on its own, such as a cache-buster: `/api/entries?_=1700000000` now gets 422 too.
+- `/openapi.json` declares that 422 on every `/api/*` route, `/api/health` included. Its body is
+  `UnknownQueryParameterError`, `{"detail": "<one sentence>"}`, where `detail` is a string; a route
+  with parameters documents it as `anyOf` that and FastAPI's own `HTTPValidationError`, whose
+  `detail` is a list. Before, the schema promised only the list shape, and `/api/health` no 422
+  at all, so a client generated from it failed to read the unknown-parameter body.
 - `GET /api/entries/by-name/{name}` now accepts a name containing `/`, so `Ser/Thr-KDO` (UNIMOD:2022) and
   `DiART6plex116/119` (UNIMOD:1394) can be fetched, with the slash plain or percent-encoded. They returned
   a bare-text 404 before, because the route's `{name}` parameter never spans a `/`.

@@ -88,6 +88,16 @@ class EntryListResponse(BaseModel):
     items: list[UnimodEntry]
 
 
+class UnknownQueryParameterError(BaseModel):
+    """The 422 body an /api/* route returns for a query parameter it does not declare.
+
+    detail is one sentence naming the unknown parameters and listing the ones the route
+    accepts. It is a string, unlike FastAPI's own 422 for a bad value, whose detail is a list.
+    """
+
+    detail: str
+
+
 class SearchResponse(BaseModel):
     query: str
     total: int
