@@ -302,7 +302,12 @@ the bundled database once at import.
 | `GET /docs`, `/redoc`, `/openapi.json` | | FastAPI OpenAPI docs |
 | `POST /mcp` | | MCP (below) |
 
-Out-of-range query values return 422.
+Out-of-range query values return 422, with `detail` a list (FastAPI's `HTTPValidationError`).
+A query parameter the route does not declare also returns 422, on every `/api/*` route, with
+`detail` a string naming it and listing the accepted ones: `{"detail": "unknown query parameter
+'bogus'; /api/entries accepts: include_hidden, limit, offset"}`. That includes a parameter a client
+adds on its own, such as a cache-buster `?_=1700000000`. `/` and `/data.json` ignore extra
+parameters. `/openapi.json` declares both 422 bodies.
 
 Wire models (`unimodpy.server.models`, pydantic):
 

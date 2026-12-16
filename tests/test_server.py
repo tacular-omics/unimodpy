@@ -363,3 +363,70 @@ def test_the_mounted_mcp_app_is_unaffected(mcp_client: TestClient) -> None:
     r = mcp_client.post("/mcp?bogus=1", json=payload, headers=_MCP_HEADERS)
     assert r.status_code == 200, r.text
     assert _parse_sse(r.text)["result"]["serverInfo"]["name"] == "unimodpy"
+
+
+# ---------------------------------------------------------------------------
+# The unknown-parameter 422 is declared in /openapi.json
+# ---------------------------------------------------------------------------
+
+
+def _published_422_validator(spec: dict[str, Any], path: str) -> Any:
+    """A JSON Schema validator for the 422 that ``/openapi.json`` publishes for ``path``.
+
+    The schema is the published document's own, ``$ref`` s resolved against its
+    ``components``, so the check is against what a generated client reads, not a copy.
+    """
+    import jsonschema  # a dependency of mcp, which this module already requires
+
+    responses = spec["paths"][path]["get"]["responses"]
+    assert "422" in responses, f"{path} publishes no 422 response"
+    body_schema = responses["422"]["content"]["application/json"]["schema"]
+    return jsonschema.Draft202012Validator({**body_schema, "components": spec["components"]})
+
+
+# (request path, the path as /openapi.json keys it)
+_API_ROUTE_SCHEMA_PATHS = (
+    ("/api/health", "/api/health"),
+    ("/api/entries", "/api/entries"),
+    ("/api/entries/21", "/api/entries/{id}"),
+    ("/api/entries/by-name/Acetyl", "/api/entries/by-name/{name}"),
+    ("/api/search?q=acetyl", "/api/search"),
+)
+
+
+def test_every_api_operation_in_the_schema_is_in_the_422_sweep() -> None:
+    """So a route added later without a row here fails, rather than going unchecked."""
+    spec = TestClient(app).get("/openapi.json").json()
+    published = {p for p in spec["paths"] if p.startswith("/api/")}
+    assert published == {schema_path for _, schema_path in _API_ROUTE_SCHEMA_PATHS}
+
+
+@pytest.mark.parametrize(("path", "schema_path"), _API_ROUTE_SCHEMA_PATHS)
+def test_a_real_unknown_parameter_422_validates_against_the_published_schema(path: str, schema_path: str) -> None:
+    client = TestClient(app)
+    separator = "&" if "?" in path else "?"
+    r = client.get(f"{path}{separator}bogus=1")
+    assert r.status_code == 422
+    body = r.json()
+    assert isinstance(body["detail"], str), "the body shape is not part of this change"
+    validator = _published_422_validator(client.get("/openapi.json").json(), schema_path)
+    errors = [e.message for e in validator.iter_errors(body)]
+    assert errors == [], errors
+
+
+def test_fastapis_own_422_still_validates_against_the_published_schema() -> None:
+    """The anyOf keeps FastAPI's list-shaped 422 for a bad value valid alongside the new one."""
+    client = TestClient(app)
+    r = client.get("/api/entries?limit=abc")
+    assert r.status_code == 422
+    assert isinstance(r.json()["detail"], list)
+    validator = _published_422_validator(client.get("/openapi.json").json(), "/api/entries")
+    assert [e.message for e in validator.iter_errors(r.json())] == []
+
+
+def test_the_published_422_is_not_vacuous() -> None:
+    """A schema that accepts anything would pass the two tests above; this one must reject."""
+    client = TestClient(app)
+    validator = _published_422_validator(client.get("/openapi.json").json(), "/api/health")
+    assert list(validator.iter_errors({"detail": 5}))
+    assert list(validator.iter_errors({}))
