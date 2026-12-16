@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### Added
+
+- `get_by_site(site, *, include_hidden=True)` now accepts `include_hidden=False` to require at least one visible specificity at the requested site.
+
 ### Changed
 
 - Entries and neutral losses now reuse parsed compositions by string. Unparseable compositions
