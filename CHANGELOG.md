@@ -2,6 +2,13 @@
 
 ## [Unreleased]
 
+### Added
+
+- `UnimodDatabase.get_by_classification(classification)`: entries with at least one specificity
+  of that classification, each entry once, in file order. It accepts a `Classification` member or
+  its plain string value (for example `"Isotopic label"`); an unknown value or a non-string
+  returns `[]`, matching `get_by_site`.
+
 ### Fixed
 
 - Every `/api/*` route answers an unknown query parameter with HTTP 422 naming it and listing the

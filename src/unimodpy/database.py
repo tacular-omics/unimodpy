@@ -91,6 +91,12 @@ class UnimodDatabase:
         for e in self._entries:
             for site in dict.fromkeys(str(s.site) for s in e.specificities):
                 self._by_site.setdefault(site, []).append(e)
+        # classification value ("Isotopic label") -> entries with a specificity so
+        # classified, each entry once, in file order.
+        self._by_classification: dict[str, list[UnimodEntry]] = {}
+        for e in self._entries:
+            for classification in dict.fromkeys(str(s.classification) for s in e.specificities):
+                self._by_classification.setdefault(classification, []).append(e)
 
     def get_by_id(self, id: int | str) -> UnimodEntry | None:
         """Return the entry for the given ID, or None if not found.
@@ -219,6 +225,19 @@ class UnimodDatabase:
         text = site.strip()
         key = {"n-term": Site.N_TERM.value, "c-term": Site.C_TERM.value}.get(text.lower(), text.upper())
         return list(self._by_site.get(key, []))
+
+    def get_by_classification(self, classification: str) -> list[UnimodEntry]:
+        """Return entries with a specificity classified as ``classification``, in file order.
+
+        ``classification`` is a ``Classification`` member or its plain string value
+        (for example ``"Isotopic label"``); the two compare equal, since
+        ``Classification`` is a ``StrEnum``. Each matching entry appears once, however
+        many of its specificities carry the classification. An unknown value or a
+        non-string returns ``[]``, matching ``get_by_site``.
+        """
+        if not isinstance(classification, str):
+            return []
+        return list(self._by_classification.get(classification, []))
 
     def get(self, key: object, default: UnimodEntry | None = None) -> UnimodEntry | None:
         """Return ``db[key]``, or ``default`` if it would raise. Never raises."""
