@@ -207,8 +207,11 @@ class UnimodDatabase:
             delta, tolerance=tolerance, tolerance_unit=tolerance_unit, site=site, position=position, error=UnimodError
         )
 
-    def get_by_site(self, site: str) -> list[UnimodEntry]:
-        """Return entries with a specificity (hidden ones included) at ``site``, in file order.
+    def get_by_site(self, site: str, *, include_hidden: bool = True) -> list[UnimodEntry]:
+        """Return entries with a specificity at ``site``, in file order.
+
+        Hidden specificities count by default. Pass ``include_hidden=False`` to require
+        at least one visible specificity at the requested site.
 
         ``site`` is a residue letter (case-insensitive) or ``"N-term"`` / ``"C-term"``.
         Like psimodpy's ``get_by_origin``; an unknown site or a non-string returns ``[]``.
@@ -218,7 +221,10 @@ class UnimodDatabase:
             return []
         text = site.strip()
         key = {"n-term": Site.N_TERM.value, "c-term": Site.C_TERM.value}.get(text.lower(), text.upper())
-        return list(self._by_site.get(key, []))
+        entries = self._by_site.get(key, [])
+        if include_hidden:
+            return list(entries)
+        return [e for e in entries if any(str(s.site) == key and not s.hidden for s in e.specificities)]
 
     def get(self, key: object, default: UnimodEntry | None = None) -> UnimodEntry | None:
         """Return ``db[key]``, or ``default`` if it would raise. Never raises."""

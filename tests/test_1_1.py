@@ -95,6 +95,24 @@ def test_search_returns_fresh_list(db: UnimodDatabase) -> None:
     assert db.search("phospho")
 
 
+# ---------------------------------------------------------------- get_by_site
+
+
+def test_get_by_site_include_hidden(db: UnimodDatabase) -> None:
+    entries = db.get_by_site("S")
+    visible = db.get_by_site("S", include_hidden=False)
+    assert len(entries) == 435
+    assert entries == db.get_by_site("S", include_hidden=True)
+    assert len(visible) == 2
+    assert [(e.id, e.name) for e in visible] == [(21, "Phospho"), (40, "Sulfo")]
+    assert visible == [e for e in entries if e in visible]
+
+
+@pytest.mark.parametrize("site", ["zz", None])
+def test_get_by_site_visible_unknown_is_empty(db: UnimodDatabase, site: object) -> None:
+    assert db.get_by_site(site, include_hidden=False) == []  # type: ignore[arg-type]
+
+
 # ---------------------------------------------------------------- load(cache=True)
 
 
