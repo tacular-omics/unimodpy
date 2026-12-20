@@ -321,6 +321,7 @@ Wire models (`unimodpy.server.models`, pydantic):
 - `NeutralLoss`: `key`, `mono_mass`, `avge_mass`, `flag`, `composition`, `proforma_formula`
   (`None` if the composition cannot be parsed).
 - `UnimodSummary`: `id`, `accession`, `name`, `delta_mono_mass`, `proforma_formula`.
+- `UnknownQueryParameterError`: `detail` (a string), the 422 body for an undeclared query parameter.
 - `Reference`: `type`, `accession`, `value`. Parsed from `definition_ref` by
   `unimodpy.server.references.parse_definition_ref`: `RESID:AA0036` ->
   `{"type": "RESID", "accession": "AA0036"}`; `URL:http\://...` (also `UNIMODURL`,
