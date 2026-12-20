@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [1.4.0] (2026-12-19)
+
 ### Added
 
 - `unimodpy.server.models.UnknownQueryParameterError`, the pydantic wire model for the 422 body
