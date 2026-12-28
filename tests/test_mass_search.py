@@ -8,7 +8,7 @@ import pytest
 from hypothesis import given
 from hypothesis import strategies as st
 
-from unimodpy import UnimodDatabase, UnimodError
+from unimodpy import Classification, UnimodDatabase, UnimodError
 from unimodpy._mass import POSITIONS, parse_position, parse_site, slot_matches
 from unimodpy.database import _slots
 
@@ -233,6 +233,30 @@ def test_get_by_site_unknown_is_empty(db: UnimodDatabase, site: object) -> None:
 def test_get_by_site_returns_fresh_list(db: UnimodDatabase) -> None:
     db.get_by_site("S").clear()
     assert db.get_by_site("S")
+
+
+# ---------------------------------------------------------------- get_by_classification
+
+
+def test_get_by_classification(db: UnimodDatabase) -> None:
+    expected = [e for e in db if any(s.classification == Classification.ISOTOPIC_LABEL for s in e.specificities)]
+    got = db.get_by_classification("Isotopic label")
+    assert got == expected
+    assert len(got) == len(expected)
+    assert got == db.get_by_classification(Classification.ISOTOPIC_LABEL)
+    order = {id(e): i for i, e in enumerate(db)}
+    assert [order[id(e)] for e in got] == sorted(order[id(e)] for e in got)
+    assert len(set(map(id, got))) == len(got)
+
+
+@pytest.mark.parametrize("classification", ["Not a classification", "", None, 5])
+def test_get_by_classification_unknown_is_empty(db: UnimodDatabase, classification: object) -> None:
+    assert db.get_by_classification(classification) == []  # type: ignore[arg-type]
+
+
+def test_get_by_classification_returns_fresh_list(db: UnimodDatabase) -> None:
+    db.get_by_classification("Isotopic label").clear()
+    assert db.get_by_classification("Isotopic label")
 
 
 # ---------------------------------------------------------------- every entry, its own mass and sites

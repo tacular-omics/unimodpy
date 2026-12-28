@@ -4,6 +4,10 @@
 
 ### Added
 
+- `UnimodDatabase.get_by_classification(classification)`: entries with at least one specificity
+  of that classification, each entry once, in file order. It accepts a `Classification` member or
+  its plain string value (for example `"Isotopic label"`); an unknown value or a non-string
+  returns `[]`, matching `get_by_site`.
 - `get_by_site(site, *, include_hidden=True)` now accepts `include_hidden=False` to require at least one visible specificity at the requested site.
 
 ## [1.4.0] (2026-12-19)
