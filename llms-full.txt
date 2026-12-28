@@ -117,7 +117,7 @@ are exported.
 | `get_by_name(name: str) -> UnimodEntry \| None` | exact name, case-insensitive; if names collide the first entry in file order wins; non-`str` -> `None` |
 | `search(query: str, *, include_comment: bool = False, include_references: bool = False) -> list[UnimodEntry]` | case-insensitive substring over name, definition, synonyms; file order; non-`str` -> `[]`. `include_comment=True` also searches `comment`; `include_references=True` also searches `definition_ref` (e.g. `AA0048`, `PMID:11999733`) with OBO's escapes removed, so a citation URL is matched as `http://...`, not as the `http\://...` that OBO stores. REST and MCP search never use the flags. |
 | `search_mass(delta: float, *, tolerance: float = 0.01, tolerance_unit: str = "da", site: str \| None = None, position: str \| None = None) -> list[tuple[Entry, float]]` | (1.1) delta-mass search on `delta_mono_mass`; `(entry, delta - mass)` pairs, closest first; see Mass search below |
-| `get_by_site(site: str) -> list[Entry]` | (1.1) entries with a specificity on residue `site` or on `"N-term"`/`"C-term"` (case-insensitive), in file order. It takes exactly one residue (`search_mass(site=)` takes several). Unknown or non-string input returns `[]`. |
+| `get_by_site(site: str, *, include_hidden: bool = True) -> list[Entry]` | (1.1) entries with a specificity on residue `site` or on `"N-term"`/`"C-term"` (case-insensitive), in file order. Pass `include_hidden=False` to require at least one non-hidden specificity at the requested site. It takes exactly one residue (`search_mass(site=)` takes several). Unknown or non-string input returns `[]`. |
 | `get_by_classification(classification: str) -> list[UnimodEntry]` | entries with a specificity classified as `classification` (a `Classification` member or its plain string value, e.g. `"Isotopic label"`), in file order, each entry once. The match is exact and case-sensitive (`"isotopic label"` returns `[]`), unlike `get_by_site`. Unknown or non-string input returns `[]`. |
 | `db[key]` | `get_by_id(key)`, else `get_by_name(key)` for a string, else `UnimodKeyError` (a `KeyError`; also for non-int/str keys) |
 | `db.get(key, default=None)` | `db[key]`, or `default` instead of `KeyError` |
@@ -293,7 +293,7 @@ the bundled database once at import.
 
 | method + path | query params | returns |
 |---|---|---|
-| `GET /api/health` | | `{"ok": true, "package": "unimodpy", "version": "1.3.0", "count": 1561}` |
+| `GET /api/health` | | `{"ok": true, "package": "unimodpy", "version": "1.4.0", "count": 1561}` |
 | `GET /api/entries` | `limit` 1-500 (50), `offset` >= 0 (0), `include_hidden` (false) | `{total, limit, offset, items: [UnimodEntry]}`; starts with the root node id 0 |
 | `GET /api/entries/{id}` | `include_hidden` | `UnimodEntry`; `id` is `21` or `UNIMOD:21`; 404 `{"detail": "No entry for id='...'"}` |
 | `GET /api/entries/by-name/{name}` | `include_hidden` | `UnimodEntry`; exact, case-insensitive; the name may contain `/`; 404 if missing |
@@ -322,6 +322,7 @@ Wire models (`unimodpy.server.models`, pydantic):
 - `NeutralLoss`: `key`, `mono_mass`, `avge_mass`, `flag`, `composition`, `proforma_formula`
   (`None` if the composition cannot be parsed).
 - `UnimodSummary`: `id`, `accession`, `name`, `delta_mono_mass`, `proforma_formula`.
+- `UnknownQueryParameterError`: `detail` (a string), the 422 body for an undeclared query parameter.
 - `Reference`: `type`, `accession`, `value`. Parsed from `definition_ref` by
   `unimodpy.server.references.parse_definition_ref`: `RESID:AA0036` ->
   `{"type": "RESID", "accession": "AA0036"}`; `URL:http\://...` (also `UNIMODURL`,

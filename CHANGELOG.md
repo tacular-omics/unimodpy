@@ -8,11 +8,21 @@
   of that classification, each entry once, in file order. It accepts a `Classification` member or
   its plain string value (for example `"Isotopic label"`); an unknown value or a non-string
   returns `[]`, matching `get_by_site`.
+- `get_by_site(site, *, include_hidden=True)` now accepts `include_hidden=False` to require at least one visible specificity at the requested site.
+
+## [1.4.0] (2026-12-19)
+
+### Added
+
+- `unimodpy.server.models.UnknownQueryParameterError`, the pydantic wire model for the 422 body
+  below (`detail: str`), published in `/openapi.json`.
 
 ### Changed
 
-- Entries and neutral losses now reuse parsed compositions by string. Unparseable compositions
-  still trigger one warning per access.
+- `dict_composition` and `proforma_formula` on entries and neutral losses parse each distinct
+  `delta_composition` string once per process instead of on every access, and `str(entry)`
+  parses it once instead of twice. Results are unchanged, each call still returns a fresh dict,
+  and an unparseable composition still warns once per access. Thanks to @hunkyukang (#109).
 
 ### Fixed
 
@@ -30,7 +40,8 @@
   at all, so a client generated from it failed to read the unknown-parameter body.
 - `GET /api/entries/by-name/{name}` now accepts a name containing `/`, so `Ser/Thr-KDO` (UNIMOD:2022) and
   `DiART6plex116/119` (UNIMOD:1394) can be fetched, with the slash plain or percent-encoded. They returned
-  a bare-text 404 before, because the route's `{name}` parameter never spans a `/`.
+  a bare-text 404 before, because the route's `{name}` parameter never spans a `/`. Thanks to
+  @ritanjay (#95).
 
 ## [1.3.0] (2026-11-16)
 
