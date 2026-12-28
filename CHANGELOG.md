@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### Added
+
+- `get_by_site(site, *, include_hidden=True)` now accepts `include_hidden=False` to require at least one visible specificity at the requested site.
+
 ## [1.4.0] (2026-12-19)
 
 ### Added
